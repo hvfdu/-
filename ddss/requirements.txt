@@ -1,0 +1,7 @@
+flask
+jieba
+python-docx
+pdfplumber
+snownlp
+ebooklib
+beautifulsoup4

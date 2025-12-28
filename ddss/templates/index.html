@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-bs-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>图形词云生成器</title>
+    <!-- Bootstrap 5 CSS -->
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <!-- Bootstrap Icons -->
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css"
+      rel="stylesheet"
+    />
+    <!-- Custom CSS -->
+    <link
+      href="{{ url_for('static', filename='css/style.css') }}"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg shadow-sm mb-4">
+      <div class="container">
+        <a class="navbar-brand fw-bold" href="#">
+          <i class="bi bi-bar-chart-fill me-2"></i>图形词云生成器
+        </a>
+        <div class="d-flex align-items-center">
+          <button
+            class="btn btn-outline-light btn-sm rounded-pill px-3"
+            id="themeToggle"
+          >
+            <i class="bi bi-moon-stars-fill me-1"></i> 夜间模式
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- 主内容区 -->
+    <div class="container pb-5">
+      <!-- 概览仪表盘 -->
+      <div class="row g-4 mb-4" id="dashboardArea">
+        <div class="col-12">
+          <div class="row g-3">
+            <div class="col-md-3">
+              <div class="card h-100">
+                <div class="card-body">
+                  <div class="text-muted small">总词数</div>
+                  <div
+                    class="fs-2 fw-bold"
+                    id="dashboardTokens"
+                    aria-label="总词数"
+                  >
+                    --
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="card h-100">
+                <div class="card-body">
+                  <div class="text-muted small">句数</div>
+                  <div
+                    class="fs-2 fw-bold"
+                    id="dashboardSentences"
+                    aria-label="句数"
+                  >
+                    --
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="card h-100">
+                <div class="card-body">
+                  <div class="text-muted small">正向率</div>
+                  <div
+                    class="fs-2 fw-bold"
+                    id="dashboardPositive"
+                    aria-label="正向率"
+                  >
+                    --
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="card h-100">
+                <div class="card-body">
+                  <div class="text-muted small">处理时长(ms)</div>
+                  <div
+                    class="fs-2 fw-bold"
+                    id="dashboardDuration"
+                    aria-label="处理时长"
+                  >
+                    --
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-8">
+          <div class="card h-100">
+            <div
+              class="card-header d-flex justify-content-between align-items-center"
+            >
+              <span>情感趋势</span>
+              <button
+                class="btn btn-sm btn-outline-primary"
+                id="dashboardTrendExport"
+              >
+                导出PNG
+              </button>
+            </div>
+            <div class="card-body">
+              <div id="dashboardTrend" style="height: 320px"></div>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-4">
+          <div class="card h-100">
+            <div
+              class="card-header d-flex justify-content-between align-items-center"
+            >
+              <span>词性分布</span>
+              <button
+                class="btn btn-sm btn-outline-primary"
+                id="dashboardPosExport"
+              >
+                导出PNG
+              </button>
+            </div>
+            <div class="card-body">
+              <div id="dashboardPos" style="height: 320px"></div>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-4">
+          <div class="card h-100">
+            <div class="card-header">词频排行</div>
+            <div class="card-body p-0">
+              <table class="table table-sm mb-0">
+                <thead>
+                  <tr>
+                    <th>词语</th>
+                    <th class="text-end">频次</th>
+                  </tr>
+                </thead>
+                <tbody id="dashboardTopBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-8">
+          <div class="card h-100">
+            <div
+              class="card-header d-flex justify-content-between align-items-center"
+            >
+              <span>词云</span>
+              <button
+                class="btn btn-sm btn-outline-primary"
+                id="dashboardCloudExport"
+              >
+                导出PNG
+              </button>
+            </div>
+            <div class="card-body">
+              <div id="dashboardCloud" style="height: 320px"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- 控制面板 -->
+      <div class="row g-4 mb-4">
+        <div class="col-md-12">
+          <div class="card">
+            <div class="card-header py-3">
+              <i class="bi bi-sliders me-2"></i>分析配置与输入
+            </div>
+            <div class="card-body">
+              <!-- 高级选项行 -->
+              <div class="row g-3 mb-4">
+                <div class="col-md-4">
+                  <label class="form-label fw-bold">显示 Top N 排名</label>
+                  <input
+                    type="number"
+                    class="form-control"
+                    id="topKInput"
+                    value="20"
+                    min="5"
+                    max="100"
+                  />
+                </div>
+                <div class="col-md-8 d-flex align-items-end">
+                  <div class="alert alert-info py-2 mb-0 w-100">
+                    <i class="bi bi-magic"></i>
+                    提示：词云形状等高级定制功能将在分析完成后，在下方的<b>“定制词云图”</b>面板中进行。
+                  </div>
+                </div>
+              </div>
+
+              <ul class="nav nav-pills mb-3" id="pills-tab" role="tablist">
+                <li class="nav-item" role="presentation">
+                  <button
+                    class="nav-link active rounded-pill"
+                    id="pills-text-tab"
+                    data-bs-toggle="pill"
+                    data-bs-target="#pills-text"
+                    type="button"
+                    role="tab"
+                  >
+                    文本粘贴
+                  </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                  <button
+                    class="nav-link rounded-pill"
+                    id="pills-file-tab"
+                    data-bs-toggle="pill"
+                    data-bs-target="#pills-file"
+                    type="button"
+                    role="tab"
+                  >
+                    文档上传
+                  </button>
+                </li>
+              </ul>
+
+              <div class="tab-content" id="pills-tabContent">
+                <!-- 文本粘贴面板 -->
+                <div
+                  class="tab-pane fade show active"
+                  id="pills-text"
+                  role="tabpanel"
+                >
+                  <textarea
+                    class="form-control mb-3"
+                    id="inputText"
+                    rows="6"
+                    placeholder="请在此处粘贴需要分析的中文文本..."
+                  ></textarea>
+                </div>
+
+                <!-- 文件上传面板 -->
+                <div class="tab-pane fade" id="pills-file" role="tabpanel">
+                  <div class="upload-area mb-3" id="uploadArea">
+                    <i class="bi bi-file-earmark-pdf display-4 text-muted"></i>
+                    <p class="mt-2 text-muted">
+                      支持 .txt, .docx, .pdf, .epub 格式文件
+                    </p>
+                    <input
+                      type="file"
+                      id="fileInput"
+                      class="d-none"
+                      accept=".txt,.docx,.pdf,.epub"
+                    />
+                    <div id="fileName" class="fw-bold text-primary mt-2"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 进度条 -->
+              <div
+                class="progress mb-3 d-none"
+                id="progressBarContainer"
+                style="height: 5px"
+                aria-live="polite"
+              >
+                <div
+                  class="progress-bar progress-bar-striped progress-bar-animated bg-success"
+                  role="progressbar"
+                  style="width: 0%"
+                  id="progressBar"
+                ></div>
+              </div>
+
+              <div class="d-flex gap-2 justify-content-end">
+                <button
+                  class="btn btn-secondary px-4 rounded-pill"
+                  id="clearBtn"
+                >
+                  <i class="bi bi-trash me-1"></i> 清空
+                </button>
+                <button
+                  class="btn btn-primary px-4 rounded-pill"
+                  id="analyzeBtn"
+                  style="background: var(--primary-gradient); border: none"
+                >
+                  <span
+                    class="spinner-border spinner-border-sm d-none me-1"
+                    role="status"
+                    aria-hidden="true"
+                  ></span>
+                  <i class="bi bi-lightning-charge-fill me-1"></i> 开始分析
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 结果区域 -->
+      <div class="row g-4 d-none" id="resultArea">
+        <!-- 筛选与导出工具栏 (新增) -->
+        <div class="col-12">
+          <div class="card border-primary-subtle">
+            <div class="card-body">
+              <div class="row g-3 align-items-center">
+                <div class="col-md-8">
+                  <h6 class="card-title mb-2">
+                    <i class="bi bi-funnel"></i> 数据筛选
+                  </h6>
+                  <div
+                    class="d-flex flex-wrap gap-2 align-items-center"
+                    id="posFilterContainer"
+                  >
+                    <!-- 动态生成词性复选框 -->
+                    <span class="text-muted small"
+                      >分析完成后显示词性选项...</span
+                    >
+                  </div>
+                </div>
+                <div class="col-md-4 text-end">
+                  <h6 class="card-title mb-2">
+                    <i class="bi bi-download"></i> 数据导出
+                  </h6>
+                  <button class="btn btn-success btn-sm" id="exportCsvBtn">
+                    <i class="bi bi-file-earmark-spreadsheet"></i> 导出 CSV
+                  </button>
+                  <button
+                    class="btn btn-outline-danger btn-sm ms-2"
+                    id="resetFilterBtn"
+                  >
+                    <i class="bi bi-arrow-counterclockwise"></i> 重置筛选
+                  </button>
+                </div>
+              </div>
+              <!-- 排除词列表 -->
+              <div class="mt-3 pt-3 border-top">
+                <label class="form-label small fw-bold text-muted"
+                  >已屏蔽词汇 (点击 <i class="bi bi-x-circle"></i> 恢复):</label
+                >
+                <div id="excludedWordsContainer" class="d-flex flex-wrap gap-2">
+                  <span class="text-muted small fst-italic"
+                    >暂无屏蔽词，请在下方列表中点击 "屏蔽" 按钮添加。</span
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 上部分：关键指标 -->
+        <div class="col-12">
+          <div class="row g-3">
+            <div class="col-md-3">
+              <div
+                class="card bg-primary text-white h-100"
+                style="background: var(--primary-gradient) !important"
+              >
+                <div class="card-body text-center">
+                  <h6 class="card-title text-white-50">总词数</h6>
+                  <h2 class="display-4 fw-bold mb-0" id="totalCountDisplay">
+                    0
+                  </h2>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="card h-100">
+                <div class="card-body text-center">
+                  <h6 class="card-title text-muted">词汇种类</h6>
+                  <h2
+                    class="display-6 fw-bold mb-0 text-primary"
+                    id="uniqueCountDisplay"
+                  >
+                    0
+                  </h2>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="card h-100">
+                <div class="card-body text-center">
+                  <h6 class="card-title text-muted">情感倾向</h6>
+                  <div
+                    class="d-flex justify-content-center align-items-center gap-3"
+                  >
+                    <span
+                      id="sentimentBadge"
+                      class="badge sentiment-badge bg-secondary"
+                      >--</span
+                    >
+                    <div>
+                      <div class="text-muted small">情感评分 (0-1)</div>
+                      <div class="fw-bold fs-4" id="sentimentScore">0.0</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 可视化图表区 -->
+        <div class="col-lg-8">
+          <div class="card h-100">
+            <div class="card-header">
+              <ul
+                class="nav nav-tabs card-header-tabs"
+                id="chartTabs"
+                role="tablist"
+              >
+                <li class="nav-item">
+                  <button
+                    class="nav-link active"
+                    id="cloud-tab"
+                    data-bs-toggle="tab"
+                    data-bs-target="#cloud-pane"
+                    type="button"
+                  >
+                    <i class="bi bi-clouds me-1"></i>定制词云图
+                  </button>
+                </li>
+                <li class="nav-item">
+                  <button
+                    class="nav-link"
+                    id="bar-tab"
+                    data-bs-toggle="tab"
+                    data-bs-target="#bar-pane"
+                    type="button"
+                  >
+                    <i class="bi bi-bar-chart me-1"></i>高频排名
+                  </button>
+                </li>
+                <li class="nav-item">
+                  <button
+                    class="nav-link"
+                    id="pie-tab"
+                    data-bs-toggle="tab"
+                    data-bs-target="#pie-pane"
+                    type="button"
+                  >
+                    <i class="bi bi-pie-chart me-1"></i>词性分布
+                  </button>
+                </li>
+              </ul>
+            </div>
+            <div class="card-body">
+              <div class="tab-content" id="chartContent">
+                <div
+                  class="tab-pane fade show active"
+                  id="cloud-pane"
+                  role="tabpanel"
+                >
+                  <div class="row h-100">
+                    <!-- 词云设计面板 -->
+                    <div class="col-md-4 border-end">
+                      <div class="p-3">
+                        <h5 class="card-title mb-3">
+                          <i class="bi bi-palette"></i> 图形词云生成器
+                        </h5>
+
+                        <div class="mb-4">
+                          <label class="form-label fw-bold small"
+                            >1. 选择形状</label
+                          >
+                          <div
+                            class="d-flex flex-wrap gap-2"
+                            id="shapeSelector"
+                          >
+                            <button
+                              type="button"
+                              class="btn btn-outline-secondary flex-grow-1"
+                              data-shape="portrait"
+                            >
+                              <i class="bi bi-person-circle"></i> 头像
+                            </button>
+                            <button
+                              type="button"
+                              class="btn btn-outline-secondary active flex-grow-1"
+                              data-shape="circle"
+                            >
+                              <i class="bi bi-circle-fill"></i> 默认(圆形)
+                            </button>
+                            <button
+                              type="button"
+                              class="btn btn-outline-secondary flex-grow-1"
+                              data-shape="star"
+                            >
+                              <i class="bi bi-star-fill"></i> 五角星
+                            </button>
+                            <button
+                              type="button"
+                              class="btn btn-outline-secondary flex-grow-1"
+                              data-shape="heart"
+                            >
+                              <i class="bi bi-heart-fill"></i> 爱心
+                            </button>
+                            <button
+                              type="button"
+                              class="btn btn-outline-secondary flex-grow-1"
+                              data-shape="diamond"
+                            >
+                              <i class="bi bi-gem"></i> 菱形
+                            </button>
+                          </div>
+                        </div>
+
+                        <div class="mb-4">
+                          <label class="form-label fw-bold small"
+                            >2. 外观配置</label
+                          >
+
+                          <!-- 颜色主题 -->
+                          <div class="mb-2">
+                            <label class="form-label x-small text-muted mb-1"
+                              >配色方案</label
+                            >
+                            <select
+                              class="form-select form-select-sm"
+                              id="colorThemeSelect"
+                            >
+                              <option value="festive" selected>
+                                🧧 喜庆红韵 (推荐)
+                              </option>
+                              <option value="random">🌈 默认彩虹 (随机)</option>
+                              <option value="business">💼 商务蓝调</option>
+                              <option value="warm">🔥 热情暖色</option>
+                              <option value="cool">🌿 清新冷色</option>
+                              <option value="dark">🌃 暗夜霓虹</option>
+                            </select>
+                          </div>
+
+                          <!-- 密度与旋转 -->
+                          <div class="row g-2">
+                            <div class="col-6">
+                              <label class="form-label x-small text-muted mb-1"
+                                >密度: <span id="gridSizeVal">2</span>px</label
+                              >
+                              <input
+                                type="range"
+                                class="form-range"
+                                id="gridSizeInput"
+                                min="0"
+                                max="20"
+                                step="1"
+                                value="2"
+                              />
+                            </div>
+                            <div class="col-6">
+                              <label class="form-label x-small text-muted mb-1"
+                                >排版</label
+                              >
+                              <div class="form-check form-switch">
+                                <input
+                                  class="form-check-input"
+                                  type="checkbox"
+                                  id="rotationInput"
+                                  checked
+                                />
+                                <label
+                                  class="form-check-label x-small"
+                                  for="rotationInput"
+                                  >允许竖排</label
+                                >
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div class="mb-4">
+                          <label class="form-label fw-bold small"
+                            >3. 自定义遮罩</label
+                          >
+                          <input
+                            type="file"
+                            class="form-control form-control-sm mb-2"
+                            id="maskImageInput"
+                            accept="image/*"
+                          />
+                          <div
+                            class="d-flex align-items-center justify-content-center border rounded bg-light"
+                            style="
+                              height: 100px;
+                              position: relative;
+                              overflow: hidden;
+                            "
+                          >
+                            <span
+                              class="text-muted small"
+                              id="previewPlaceholder"
+                              >暂无预览</span
+                            >
+                            <img
+                              id="shapePreview"
+                              src=""
+                              class="d-none"
+                              style="
+                                max-width: 100%;
+                                max-height: 100%;
+                                object-fit: contain;
+                              "
+                            />
+                          </div>
+                          <div class="form-text x-small mt-1">
+                            <i class="bi bi-exclamation-circle"></i>
+                            请上传<b>白底黑色</b>图案。
+                          </div>
+                        </div>
+
+                        <div class="d-flex gap-2 mt-3">
+                          <button
+                            class="btn btn-outline-primary btn-sm flex-grow-1"
+                            id="refreshCloudBtn"
+                          >
+                            <i class="bi bi-arrow-clockwise"></i> 刷新
+                          </button>
+                          <button
+                            class="btn btn-outline-success btn-sm flex-grow-1"
+                            id="downloadCloudBtn"
+                          >
+                            <i class="bi bi-download"></i> 保存
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- 词云预览区 -->
+                    <div class="col-md-8">
+                      <div
+                        id="wordCloudChart"
+                        class="chart-container"
+                        style="height: 500px"
+                      ></div>
+                      <div
+                        id="cloudError"
+                        class="alert alert-warning d-none m-3"
+                        role="alert"
+                      >
+                        <i class="bi bi-exclamation-triangle"></i>
+                        词云生成失败，请尝试更换形状或刷新。
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="tab-pane fade" id="bar-pane" role="tabpanel">
+                  <div id="barChart" class="chart-container"></div>
+                </div>
+                <div class="tab-pane fade" id="pie-pane" role="tabpanel">
+                  <div id="pieChart" class="chart-container"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧：详细数据表格 -->
+        <div class="col-lg-4">
+          <div class="card h-100">
+            <div
+              class="card-header d-flex justify-content-between align-items-center"
+            >
+              <span><i class="bi bi-table me-2"></i>频次列表</span>
+            </div>
+            <div class="card-body p-0 table-container">
+              <table class="table table-hover mb-0">
+                <thead class="sticky-top bg-body">
+                  <tr>
+                    <th scope="col" width="60">排名</th>
+                    <th scope="col">词语</th>
+                    <th scope="col" class="text-end">频次</th>
+                    <th scope="col" width="60" class="text-center">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="resultTableBody">
+                  <!-- 数据填充区 -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 脚本引用 -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts-wordcloud@2.1.0/dist/echarts-wordcloud.min.js"></script>
+
+    <!-- Main Logic -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  </body>
+</html>
